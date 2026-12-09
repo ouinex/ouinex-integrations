@@ -1,0 +1,20 @@
+{
+    "config": {
+        "crypto-currencies": {"Solana": {"enabled": true, "pairs": ["SOL/USD:USD"]}},
+        "distribution": "default",
+        "exchanges": {"ouinex": {"enabled": true, "exchange-type": "future", "options": {"defaultLeverage": 3}}},
+        "trader": {"enabled": true, "load-trade-history": false},
+        "trader-simulator": {
+            "enabled": false,
+            "fees": {"maker": 0.02, "taker": 0.05},
+            "starting-portfolio": {"USD": 10000}
+        },
+        "trading": {"reference-market": "USD", "risk": 0.5}
+    },
+    "profile": {
+        "auto_update": false, "avatar": "default_profile.png", "complexity": 1,
+        "description": "Ouinex perpetual futures, REAL ORDERS: SOL/USD:USD, DCA mode: buys 0.15 SOL when it starts, then again every 7 days while OctoBot runs, each with a take profit; the stop loss is local to OctoBot. Use a test sub-wallet and stop OctoBot after the test.",
+        "extra_backtesting_time_frames": [], "hidden": false, "id": "ouinex_live", "imported": false,
+        "name": "OuinexLive", "origin_url": null, "read_only": false, "risk": 1, "slug": "", "type": "live"
+    }
+}

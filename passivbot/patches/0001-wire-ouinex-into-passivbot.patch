@@ -1,0 +1,196 @@
+diff --git a/broker_codes.hjson b/broker_codes.hjson
+index ece4b88..a07d68c 100644
+--- a/broker_codes.hjson
++++ b/broker_codes.hjson
+@@ -25,6 +25,7 @@
+ 	bitunix: null
+ 	lighter: null
+ 	weex: "WEEX111164"
++	ouinex: null
+ 	defx: null
+ 	paradex: null
+ 	fake: null
+diff --git a/src/backtest.py b/src/backtest.py
+index 1563bd3..43c7e4e 100644
+--- a/src/backtest.py
++++ b/src/backtest.py
+@@ -972,6 +972,15 @@ def build_backtest_payload(
+ 
+     from config.hsl import require_runtime_support
+ 
++    if str(exchange).lower() == "ouinex" and bool(
++        require_config_value(config, "live.hedge_mode")
++    ):
++        # Ouinex positions are one-way (netting per instrument and per wallet): a hedge-mode
++        # backtest would hold a long and a short on one coin, which the venue cannot execute.
++        raise ValueError(
++            "Ouinex is a one-way venue: set live.hedge_mode=false for Ouinex backtests "
++            "(run one long-only and one short-only instance on two sub-wallets to get both sides)"
++        )
+     require_runtime_support(config, supported_modes=("coin", "pside", "unified"))
+     if runtime_config is not None:
+         require_runtime_support(
+diff --git a/src/ccxt_contracts.py b/src/ccxt_contracts.py
+index df32cab..4527ba4 100644
+--- a/src/ccxt_contracts.py
++++ b/src/ccxt_contracts.py
+@@ -133,6 +133,10 @@ def get_bot_class(exchange: str):
+         from exchanges.weex import WeexBot
+ 
+         return WeexBot
++    if exchange == "ouinex":
++        from exchanges.ouinex import OuinexBot
++
++        return OuinexBot
+     if exchange == "paradex":
+         from exchanges.paradex import ParadexBot
+ 
+diff --git a/src/fill_events_manager.py b/src/fill_events_manager.py
+index 25f4c78..f871875 100644
+--- a/src/fill_events_manager.py
++++ b/src/fill_events_manager.py
+@@ -8326,6 +8326,7 @@ EXCHANGE_BOT_CLASSES: Dict[str, Tuple[str, str]] = {
+     "okx": ("exchanges.okx", "OKXBot"),
+     "weex": ("exchanges.weex", "WeexBot"),
+     "lighter": ("exchanges.lighter", "LighterBot"),
++    "ouinex": ("exchanges.ouinex", "OuinexBot"),
+ }
+ 
+ 
+@@ -8496,8 +8497,17 @@ def _build_fetcher_for_bot(bot, symbols: List[str]) -> BaseFetcher:
+         return LighterFetcher(api=bot.cca)
+     if exchange == "weex":
+         return WeexFetcher(api=bot.cca)
++    if exchange == "ouinex":
++        from exchanges.ouinex_fill_events import OuinexFetcher
++
++        return OuinexFetcher(
++            api=bot.cca,
++            registry=getattr(bot, "order_registry", None),
++            ledger_path=OuinexFetcher.default_ledger_path(bot.user),
++        )
+     supported = (
+-        "binance, bitget, bitunix, bybit, fake, gateio, hyperliquid, kucoin, lighter, okx, weex"
++        "binance, bitget, bitunix, bybit, fake, gateio, hyperliquid, kucoin, lighter, okx, "
++        "ouinex, weex"
+     )
+     raise ValueError(
+         f"Unsupported exchange '{exchange}' for live fill events; realized PnL, "
+diff --git a/src/hlcv_preparation.py b/src/hlcv_preparation.py
+index 904d35e..6883e7f 100644
+--- a/src/hlcv_preparation.py
++++ b/src/hlcv_preparation.py
+@@ -1356,7 +1356,7 @@ async def prepare_hlcvs(
+                 bool(config.get("backtest", {}).get("ohlcv_source_dir"))
+                 and to_standard_exchange_name(exchange) == "hyperliquid"
+                 and any(coin.startswith("xyz:") for coin in coins_sorted)
+-            )
++            ) or to_standard_exchange_name(exchange) == "ouinex"
+             handle = materialize_frames(
+                 output_root=Path("caches") / "ohlcvs" / "materialized",
+                 exchange=to_standard_exchange_name(exchange),
+@@ -1562,11 +1562,13 @@ async def try_prepare_hlcvs_v2_local(
+             return None
+ 
+         run_id = f"{store_exchange}_{uuid4().hex[:12]}"
++        # Ouinex's chart feed has 1-2 minute holes: a flat candle at the previous
++        # close fills them, so the whole history stays tradable.
+         synthetic_gaps_tradable = (
+             bool(config.get("backtest", {}).get("ohlcv_source_dir"))
+             and store_exchange == "hyperliquid"
+             and any(coin.startswith("xyz:") for coin in coin_symbols)
+-        )
++        ) or store_exchange == "ouinex"
+         handle = BacktestDatasetMaterializer(
+             store, Path("caches") / "ohlcvs" / "materialized"
+         ).materialize(
+diff --git a/src/live/order_churn_gate.py b/src/live/order_churn_gate.py
+index 5adccdd..2530352 100644
+--- a/src/live/order_churn_gate.py
++++ b/src/live/order_churn_gate.py
+@@ -18,6 +18,7 @@ ORDER_CHURN_GATE_SUPPORTED_EXCHANGES = frozenset(
+         "kucoin",
+         "lighter",
+         "okx",
++        "ouinex",
+         "weex",
+     }
+ )
+diff --git a/src/passivbot.py b/src/passivbot.py
+index f630156..03ba76d 100644
+--- a/src/passivbot.py
++++ b/src/passivbot.py
+@@ -20376,6 +20376,10 @@ def setup_bot(config):
+         from exchanges.weex import WeexBot
+ 
+         bot = WeexBot(config)
++    elif user_info["exchange"] == "ouinex":
++        from exchanges.ouinex import OuinexBot
++
++        bot = OuinexBot(config)
+     elif user_info["exchange"] == "paradex":
+         from exchanges.paradex import ParadexBot
+ 
+diff --git a/src/procedures.py b/src/procedures.py
+index f4f1419..4052d20 100644
+--- a/src/procedures.py
++++ b/src/procedures.py
+@@ -380,6 +380,13 @@ async def get_first_timestamps_unified(
+                 params={"to": cc.milliseconds()},
+             )
+ 
++        elif exchange_name == "ouinex":
++            # Ouinex candle history starts at the platform go-live (2025-12-01); an
++            # earlier `since` returns nothing. Daily bars: 1000 cover the whole history.
++            return await cc.fetch_ohlcv(
++                symbol, since=int(date_to_ts("2025-12-01")), timeframe="1d", limit=1000
++            )
++
+         else:
+             # Dynamic CCXT venues must not inherit another exchange's listing
+             # horizon. Ask for the first daily candle from the epoch instead.
+diff --git a/src/utils.py b/src/utils.py
+index 883813d..6a13f73 100644
+--- a/src/utils.py
++++ b/src/utils.py
+@@ -634,6 +634,10 @@ def load_ccxt_instance(exchange_id: str, enable_rate_limit: bool = True, timeout
+             from exchanges.lighter import AsyncLighter
+ 
+             client_class = AsyncLighter
++        elif client_id == "ouinex":
++            from exchanges.ouinex import AsyncOuinex
++
++            client_class = AsyncOuinex
+         else:
+             client_class = getattr(ccxt, client_id)
+         cc = client_class(
+@@ -685,6 +689,9 @@ def get_quote(exchange, quote=None):
+         return quote
+     # Legacy hardcoded defaults for backward compatibility
+     exchange = to_ccxt_exchange_id(exchange)
++    if exchange == "ouinex":
++        # Ouinex perpetuals are BASE/USD:USD (margin held in USDT, shown as USD).
++        return "USD"
+     return "USDC" if exchange in ["hyperliquid", "defx", "paradex", "lighter"] else "USDT"
+ 
+ 
+@@ -1102,6 +1109,7 @@ def split_exchange_qualified_market_identifier(identifier: str):
+                 "kucoin",
+                 "kucoinfutures",
+                 "okx",
++                "ouinex",
+                 "paradex",
+                 "weex",
+             }
+diff --git a/tests/test_setup_bot_fallback.py b/tests/test_setup_bot_fallback.py
+index ff5731d..804d07a 100644
+--- a/tests/test_setup_bot_fallback.py
++++ b/tests/test_setup_bot_fallback.py
+@@ -22,6 +22,7 @@ def test_order_churn_rollout_allowlist_matches_supported_connector_contract():
+         "hyperliquid",
+         "kucoin",
+         "okx",
++        "ouinex",
+         "weex",
+         "lighter",
+     }

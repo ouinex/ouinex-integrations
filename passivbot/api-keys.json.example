@@ -1,0 +1,18 @@
+{
+  "ouinex_wallet_long": {
+    "exchange": "ouinex",
+    "apiKey": "<OUINEX_API_KEY_FOR_THE_LONG_INSTANCE>",
+    "secret": "<OUINEX_API_SECRET_FOR_THE_LONG_INSTANCE>",
+    "quote": "USD",
+    "options": {"walletId": "<sub-wallet NAME or id for the LONG instance>"},
+    "cancel_orphan_orders": false
+  },
+  "ouinex_wallet_short": {
+    "exchange": "ouinex",
+    "apiKey": "<OUINEX_API_KEY_FOR_THE_SHORT_INSTANCE>",
+    "secret": "<OUINEX_API_SECRET_FOR_THE_SHORT_INSTANCE>",
+    "quote": "USD",
+    "options": {"walletId": "<sub-wallet NAME or id for the SHORT instance>"},
+    "cancel_orphan_orders": false
+  }
+}

@@ -1,0 +1,9 @@
+author: Ouinex
+name: ouinex
+short-name: ouinex
+repository: ouinex
+version: 1.2.0
+description: >
+  Ouinex futures exchange tentacle (ccxt-ouinex connector).
+tags:
+  - ouinex

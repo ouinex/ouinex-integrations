@@ -1,0 +1,8 @@
+# Written for Python 3.12. Install the connector from PyPI:
+#   pip install "ccxt-ouinex==0.9.4"
+backtrader==1.9.78.123
+setuptools        # needed to build bt-ccxt-store with --no-build-isolation
+pandas
+# bt-ccxt-store is NOT on PyPI. Install the original repository, pinned to this commit (the one the guide was written for):
+#   git clone https://github.com/Dave-Vallance/bt-ccxt-store && cd bt-ccxt-store && git checkout 390bd304bf71391d58d23b53fe15dc6d02318307
+#   pip install --no-build-isolation .

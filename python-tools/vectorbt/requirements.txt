@@ -1,0 +1,6 @@
+# Written for Python 3.12. Install the connector from PyPI:
+#   pip install "ccxt-ouinex==0.9.4"
+vectorbt==1.0.0
+plotly<6          # vectorbt 1.0.0 breaks at import with plotly >= 6 ("scattermapbox" template error)
+# Intel macOS: the newest numba/llvmlite have no wheel and the source build of llvmlite fails. Use:
+#   uv pip install --only-binary :all: -r requirements.txt

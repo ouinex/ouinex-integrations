@@ -1,0 +1,4 @@
+# Written for Python 3.12. Install the connector from PyPI:
+#   pip install "ccxt-ouinex==0.9.4"
+lumibot==4.6.29   # Lumibot requires ccxt>=4.5.50; the connector install brings ccxt >=4.5.66, <4.6
+# NOT "lumibot" 0.0.3: with --only-binary pip resolves that unrelated 2019 package. Plain `pip install lumibot` is right.
