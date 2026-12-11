@@ -40,15 +40,16 @@ uv venv -p 3.13 .venv
 for p in agents async_channel backtesting binary commons copy evaluators flow node protocol services sync tentacles_manager trading; do
   for f in requirements.txt full_requirements.txt; do [ -f packages/$p/$f ] && echo "-r $PWD/packages/$p/$f" >> /tmp/octobot_req.txt; done; done
 printf -- "-r $PWD/requirements.txt\n-r $PWD/full_requirements.txt\n" >> /tmp/octobot_req.txt
-uv pip install --python .venv/bin/python -r /tmp/octobot_req.txt "cython>=3.1"      # cython: see section 6
-# PYTHONPATH of the monorepo (absolute paths, run from the OctoBot folder; needed by the three commands below)
+echo "cython>=3.1" > /tmp/octobot_overrides.txt    # an override replaces OctoBot's cython==0.29.32 pin: see section 6
+uv pip install --python .venv/bin/python -r /tmp/octobot_req.txt --override /tmp/octobot_overrides.txt
+# PYTHONPATH of the monorepo (absolute paths, run from the OctoBot folder; needed by the last three commands of this block)
 export PYTHONPATH="$PWD:$PWD/packages/agents:$PWD/packages/async_channel:$PWD/packages/backtesting:$PWD/packages/binary:$PWD/packages/commons:$PWD/packages/copy:$PWD/packages/evaluators:$PWD/packages/flow:$PWD/packages/node:$PWD/packages/protocol:$PWD/packages/services:$PWD/packages/sync:$PWD/packages/tentacles:$PWD/packages/tentacles_manager:$PWD/packages/trading"
 uv pip install --python .venv/bin/python --no-deps "ccxt-ouinex==0.9.4"   # --no-deps is REQUIRED (section 2)
 uv pip install --python .venv/bin/python websockets pytest pytest-asyncio
-# default tentacles, then ours
+# default tentacles (this builds OctoBot's web interface: needs Node.js 24 with npm, see the quick start), then ours
 .venv/bin/python start.py tentacles -p tentacles_default_export.zip -d packages/tentacles
 ALLOW_UNSIGNED_TENTACLES=true .venv/bin/python start.py tentacles -i --all --location output/any_platform.zip
-/path/to/ouinex-integrations/octobot/scripts/install_tentacle.sh "$PWD" .venv/bin/python
+sh /path/to/ouinex-integrations/octobot/scripts/install_tentacle.sh "$PWD" .venv/bin/python
 ```
 
 OctoBot 2.1.1 (PyPI): `uv pip install --prerelease=allow octobot==2.1.1 "ccxt-ouinex==0.9.4" "starfish-protocol<2"` (the last pin works around a broken transitive `starfish-protocol` 3.0.0a72 import at start), `OctoBot tentacles --install --all`, then the same tentacle via `OctoBot tentacles -p x.zip -d <copy of tentacles/>` and `OctoBot tentacles -i --all --location <zip>` (what `install_tentacle.sh` does for source trees).
@@ -97,7 +98,7 @@ Not verified / known limits:
 * OctoBot starts by asking for ISOLATED margin and logs one ERROR when the platform says margin is cross per wallet. Set `FORCED_MARGIN_TYPE=cross` in the environment of OctoBot; the contract stays cross either way.
 * Websocket: none, REST polling only; the connector paces itself at 4 requests a second by default; keep few pairs and long timeframes. The platform protects itself against bursts of requests (`RateLimitExceeded`); whether it counts per key is not verified, so budget as if the bots on one key shared it.
 * Spot trading through OctoBot: not enabled.
-* Environment traps: `cython==0.29.32` (pinned by OctoBot packages) breaks SQLAlchemy 2.1 (`annotation_typing`): install `cython>=3.1`; the monorepo has no single requirements file; `import ccxt_ouinex` BEFORE `import ccxt` skips the auto-registration (the hook sees it already loading): import ccxt first (the check script does).
+* Environment traps: `cython==0.29.32` (pinned by OctoBot packages) breaks SQLAlchemy 2.1 (`annotation_typing`): replace it with `cython>=3.1` through an override, as in section 3 (passing `cython>=3.1` as an extra requirement makes the install unsolvable); the monorepo has no single requirements file; `import ccxt_ouinex` BEFORE `import ccxt` skips the auto-registration (the hook sees it already loading): import ccxt first (the check script does).
 
 ### Products quoted in another currency
 

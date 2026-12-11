@@ -11,6 +11,7 @@ Read section 6 of [README.md](README.md) before a real run. **OctoBot's stop los
 ## 1. What you need
 
 * macOS or Linux, `git`, `uv`, **Python 3.13** or newer.
+* **Node.js 24 with `npm`**: installing OctoBot's default add-ons builds its web interface with `npm`, and that interface asks for Node.js 24 (the `nodejs` package of Ubuntu 24.04, version 18, is too old and makes the install fail). Install it from https://nodejs.org/en/download, then check that `node -v` prints `v24`.
 * For the real run: an Ouinex account on the **live** platform and a **dedicated sub-wallet** funded with an amount you can afford to lose.
 * This folder (`octobot/` of the repository); the connector `ccxt-ouinex` is installed from PyPI.
 
@@ -24,7 +25,9 @@ uv venv -p 3.13 .venv
 for p in agents async_channel backtesting binary commons copy evaluators flow node protocol services sync tentacles_manager trading; do
   for f in requirements.txt full_requirements.txt; do [ -f packages/$p/$f ] && echo "-r $PWD/packages/$p/$f" >> /tmp/octobot_req.txt; done; done
 printf -- "-r $PWD/requirements.txt\n-r $PWD/full_requirements.txt\n" >> /tmp/octobot_req.txt
-uv pip install --python .venv/bin/python -r /tmp/octobot_req.txt "cython>=3.1"
+# OctoBot pins cython 0.29.32, which breaks its database layer: replace that pin with cython 3.1 or newer (an override, not an extra requirement)
+echo "cython>=3.1" > /tmp/octobot_overrides.txt
+uv pip install --python .venv/bin/python -r /tmp/octobot_req.txt --override /tmp/octobot_overrides.txt
 # the connector: --no-deps is REQUIRED (OctoBot brings its own copy of ccxt; without it the real ccxt overwrites it)
 uv pip install --python .venv/bin/python --no-deps "ccxt-ouinex==0.9.4"
 uv pip install --python .venv/bin/python websockets pytest pytest-asyncio
@@ -32,7 +35,7 @@ uv pip install --python .venv/bin/python websockets pytest pytest-asyncio
 export PYTHONPATH="$PWD:$PWD/packages/agents:$PWD/packages/async_channel:$PWD/packages/backtesting:$PWD/packages/binary:$PWD/packages/commons:$PWD/packages/copy:$PWD/packages/evaluators:$PWD/packages/flow:$PWD/packages/node:$PWD/packages/protocol:$PWD/packages/services:$PWD/packages/sync:$PWD/packages/tentacles:$PWD/packages/tentacles_manager:$PWD/packages/trading"
 .venv/bin/python start.py tentacles -p tentacles_default_export.zip -d packages/tentacles
 ALLOW_UNSIGNED_TENTACLES=true .venv/bin/python start.py tentacles -i --all --location output/any_platform.zip
-/path/to/ouinex-integrations/octobot/scripts/install_tentacle.sh "$PWD" .venv/bin/python
+sh /path/to/ouinex-integrations/octobot/scripts/install_tentacle.sh "$PWD" .venv/bin/python
 ```
 
 Replace `/path/to/` with where you cloned this repository. **`PYTHONPATH`**: the `export` line above must be set in the shell before the last three commands (keep the same shell, and the OctoBot folder as current folder). Check the result: `.venv/bin/python /path/to/ouinex-integrations/octobot/scripts/check_octobot_sees_ouinex.py` prints one line per check, all `OK`, no key needed.
